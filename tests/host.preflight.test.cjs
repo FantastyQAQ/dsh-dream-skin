@@ -66,14 +66,14 @@ const packumentWith = (rows, tags) => ({
 });
 
 test("the table's newest ruler is the publish stamp, not the version tuple", () => {
-	// `0.2.1-alpha.9` sorts BELOW `0.3.0` by tuple but ABOVE it by stamp — the case where an
+	// `0.2.1-alpha.9` sorts BELOW `0.4.0` by tuple but ABOVE it by stamp — the case where an
 	// implementation that sorted by version string would call the wrong row "today's host" and then
 	// pronounce a flawless verdict about the wrong version.
 	const rows = [
-		{ version: "0.3.0", at: "2026-01-01T00:00:00.000Z" },
+		{ version: "0.4.0", at: "2026-01-01T00:00:00.000Z" },
 		{ version: "0.2.1-alpha.9", at: "2026-09-01T00:00:00.000Z" }
 	];
-	const table = preflight.buildTable({ packument: packumentWith(rows), range: RANGE, evaluate: evaluator(["0.3.0"]) });
+	const table = preflight.buildTable({ packument: packumentWith(rows), range: RANGE, evaluate: evaluator(["0.4.0"]) });
 	assert.equal(table.summary.newest.version, "0.2.1-alpha.9", "the newest published version is the one stamped last");
 	assert.deepEqual(table.problems, [], "an OLD version outside the window is not today's problem — the newest one is");
 });
@@ -81,12 +81,12 @@ test("the table's newest ruler is the publish stamp, not the version tuple", () 
 test("a newest host outside our window reddens, and the sentence names both honest ways out", () => {
 	const rows = [
 		{ version: "0.2.0-rc.2", at: "2026-09-29T09:56:27.792Z" },
-		{ version: "0.3.0-rc.1", at: "2026-10-20T00:00:00.000Z" }
+		{ version: "0.4.0-rc.1", at: "2026-10-20T00:00:00.000Z" }
 	];
-	const table = preflight.buildTable({ packument: packumentWith(rows, { latest: "0.2.0-rc.2" }), range: RANGE, evaluate: evaluator(["0.3.0-rc.1"]) });
+	const table = preflight.buildTable({ packument: packumentWith(rows, { latest: "0.2.0-rc.2" }), range: RANGE, evaluate: evaluator(["0.4.0-rc.1"]) });
 	assert.equal(table.problems.length, 1, `expected exactly one problem, got: ${JSON.stringify(table.problems)}`);
 	const p = table.problems[0];
-	assert.match(p, /NEWEST published @deepseek-ai\/dsh is 0\.3\.0-rc\.1/);
+	assert.match(p, /NEWEST published @deepseek-ai\/dsh is 0\.4\.0-rc\.1/);
 	assert.match(p, /does NOT cover it/);
 	// The sentence is only useful if it carries the two responses this repository has committed to;
 	// "widen it" alone is how a window becomes an unbounded claim.
@@ -99,12 +99,12 @@ test("dist-tags.latest is its own joint, and an inconsistent tag is a checker pr
 	// Newest-by-stamp is inside while the TAG points outside. Two different user experiences, so two
 	// separate problems: `npm i @deepseek-ai/dsh` follows the tag, not the stamp.
 	const rows = [
-		{ version: "0.3.0", at: "2026-01-01T00:00:00.000Z" },
+		{ version: "0.4.0", at: "2026-01-01T00:00:00.000Z" },
 		{ version: "0.2.1-alpha.2", at: "2026-10-09T08:18:00.500Z" }
 	];
-	const table = preflight.buildTable({ packument: packumentWith(rows, { latest: "0.3.0" }), range: RANGE, evaluate: evaluator(["0.3.0"]) });
+	const table = preflight.buildTable({ packument: packumentWith(rows, { latest: "0.4.0" }), range: RANGE, evaluate: evaluator(["0.4.0"]) });
 	assert.equal(table.problems.length, 1, JSON.stringify(table.problems));
-	assert.match(table.problems[0], /dist-tags\.latest 0\.3\.0 is outside our window/);
+	assert.match(table.problems[0], /dist-tags\.latest 0\.4\.0 is outside our window/);
 
 	const ghost = preflight.buildTable({ packument: packumentWith(rows, { latest: "9.9.9" }), range: RANGE, evaluate: evaluator([]) });
 	assert.ok(ghost.problems.some((p) => /no such entry/.test(p)),
@@ -145,15 +145,15 @@ test("npm's array-shaped `versions` and the registry's object-shaped one judge t
 	// This leg exists because the first version of the script had exactly that bug.
 	const asArray = {
 		name: "@deepseek-ai/dsh",
-		versions: ["0.2.0-rc.2", "0.3.0-rc.1"],
-		time: { "0.2.0-rc.2": "2026-09-29T09:56:27.792Z", "0.3.0-rc.1": "2026-10-20T00:00:00.000Z" },
+		versions: ["0.2.0-rc.2", "0.4.0-rc.1"],
+		time: { "0.2.0-rc.2": "2026-09-29T09:56:27.792Z", "0.4.0-rc.1": "2026-10-20T00:00:00.000Z" },
 		"dist-tags": {}
 	};
 	const asObject = packumentWith([
 		{ version: "0.2.0-rc.2", at: "2026-09-29T09:56:27.792Z" },
-		{ version: "0.3.0-rc.1", at: "2026-10-20T00:00:00.000Z" }
+		{ version: "0.4.0-rc.1", at: "2026-10-20T00:00:00.000Z" }
 	]);
-	const evaluate = evaluator(["0.3.0-rc.1"]);
+	const evaluate = evaluator(["0.4.0-rc.1"]);
 	const a = preflight.buildTable({ packument: asArray, range: RANGE, evaluate });
 	const b = preflight.buildTable({ packument: asObject, range: RANGE, evaluate });
 	assert.deepEqual(a.rows.map((r) => r.version), b.rows.map((r) => r.version), "same candidates from both shapes");
@@ -175,9 +175,9 @@ test("the captured registry sample is green today, and the future-shaped fixture
 		`old versions outside the window are history, not today's problem — only the NEWEST row can redden, got ${JSON.stringify(ok.problems)}`);
 
 	const bad = preflight.buildTable({ packument: FUTURE, range: RANGE, evaluate: mirrorEvaluate });
-	assert.equal(bad.summary.newest.version, "0.3.0-rc.1", "the synthetic row is stamped 2099 so the stamp ruler must pick it");
+	assert.equal(bad.summary.newest.version, "0.4.0-rc.1", "the synthetic row is stamped 2099 so the stamp ruler must pick it");
 	assert.equal(bad.problems.length, 1);
-	assert.match(bad.problems[0], /0\.3\.0-rc\.1/);
+	assert.match(bad.problems[0], /0\.4\.0-rc\.1/);
 
 	// Both fixtures are witnesses, and a witness has to be able to stop being one: the day a real
 	// capture contains a version outside the window, the leg above reddens for the right reason —
@@ -288,7 +288,7 @@ test("the profile half degrades the same way: named skip off strict, exit 4 on s
 // stops the run instead of quietly passing.
 
 test("the host's `requirements` rejection is read as a refusal, and the mirror agrees", () => {
-	const RANGE = ">=0.1.0-rc.6 <0.3.0-0";
+	const RANGE = gateRange(OUR_MANIFEST);
 	const inWindow = (v) => {
 		const { parse, cmp, satisfies } = require("../scripts/lib/peer-window.cjs");
 		return satisfies(v, RANGE) === true && parse(v) && cmp(parse(v), parse(v)) === 0;
@@ -298,14 +298,14 @@ test("the host's `requirements` rejection is read as a refusal, and the mirror a
 		requirements: { "@deepseek-ai/dsh-client-locale": RANGE }, exempted: false
 	});
 	const table = preflight.buildTable({
-		packument: { versions: ["0.1.0-rc.6", "0.2.1-rc.5", "0.3.0-rc.1", "0.9.0"], time: {} },
+		packument: { versions: ["0.1.0-rc.6", "0.2.1-rc.5", "0.4.0-rc.1", "0.9.0"], time: {} },
 		range: RANGE, evaluate: refusal, mirror: true
 	});
 	const byVersion = Object.fromEntries(table.rows.map((r) => [r.version, r]));
 	assert.equal(byVersion["0.2.1-rc.5"].ok, true, "a runtime inside the window loads");
-	assert.equal(byVersion["0.3.0-rc.1"].ok, false, "0.3.x must come out SKIPPED — this is the row the old reader printed as `loads`");
+	assert.equal(byVersion["0.4.0-rc.1"].ok, false, "0.4.x must come out SKIPPED — this is the row the old reader printed as `loads`");
 	assert.equal(byVersion["0.9.0"].ok, false, "and so must 0.9.0");
-	assert.deepEqual(byVersion["0.3.0-rc.1"].peers, ["@deepseek-ai/dsh-client-locale"], "the refused peer is named from `requirements`");
+	assert.deepEqual(byVersion["0.4.0-rc.1"].peers, ["@deepseek-ai/dsh-client-locale"], "the refused peer is named from `requirements`");
 	// The thing under test is the DISAGREEMENT channel: a correctly-read host and the mirror
 	// must say the same thing about every row. The table's other problems (0.9.0 sits outside
 	// our window, and this synthetic packument carries no publish stamps) are the tool working
@@ -315,15 +315,15 @@ test("the host's `requirements` rejection is read as a refusal, and the mirror a
 });
 
 test("the older `peers` shape still reads, and a shape we do not know stops the run", () => {
-	const RANGE = ">=0.1.0-rc.6 <0.3.0-0";
+	const RANGE = gateRange(OUR_MANIFEST);
 	const legacy = preflight.buildTable({
-		packument: { versions: ["0.3.0-rc.1"], time: {} }, range: RANGE, mirror: false,
+		packument: { versions: ["0.4.0-rc.1"], time: {} }, range: RANGE, mirror: false,
 		evaluate: () => ({ peers: { "@deepseek-ai/dsh-client-locale": RANGE } })
 	});
 	assert.equal(legacy.rows[0].ok, false, "a captured `peers` verdict must keep working (fixtures and older hosts use it)");
 	assert.throws(
 		() => preflight.buildTable({
-			packument: { versions: ["0.3.0-rc.1"], time: {} }, range: RANGE, mirror: false,
+			packument: { versions: ["0.4.0-rc.1"], time: {} }, range: RANGE, mirror: false,
 			evaluate: () => ({ verdict: 1, reason: "something new" })
 		}),
 		/unknown to this script/,

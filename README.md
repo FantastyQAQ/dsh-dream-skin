@@ -348,7 +348,7 @@ dsh web   # 重启后恢复官方外观
 
 | 项 | 值 |
 |------|-----|
-| DeepSeek Harness (`dsh`) | **同一构建兼容三代宿主**：`0.1.0-rc.6` ~ `0.1.x`（稳定版）与 `0.2.0-rc.1` / `0.2.x`（peer 已放宽为 `>=0.1.0-rc.6 <0.3.0-0`，宿主换代由运行时能力探测兜底）。**宿主升级后皮肤消失但插件显示已装？** 多半是 peer 窗口把整包跳过了——应急出路：`dsh plugin allow-version dsh-dream-skin@<版本> <宿主运行时版本>`（**用户自担风险的显式覆盖**，不是推荐做法），详见 [docs/desktop-support.md](https://gitcode.com/LLLAAAAA/dsh-dream-skin/blob/main/docs/desktop-support.md) |
+| DeepSeek Harness (`dsh`) | **同一构建兼容四代宿主**：`0.1.0-rc.6` ~ `0.1.x`（稳定版）、`0.2.0-rc.1` / `0.2.x` 与 `0.3.0-rc.1` / `0.3.x`（peer 已放宽为 `>=0.1.0-rc.6 <0.4.0-0`；0.3.x 一格的依据是宿主自己的 `evaluatePluginCompatibility()` 对 `0.3.0-rc.1` / `0.3.0` 实测放行，见 `tests/fixtures/host_compat_verdicts.json`，活页挂载仍需重启后复核；0.3.x 已实测到宿主把 CSS-module hash 全掷掉，仅 hash 分支的毛玻璃会少一层，承重锚点在；宿主换代由运行时能力探测兜底）。**宿主升级后皮肤消失但插件显示已装？** 多半是 peer 窗口把整包跳过了——应急出路：`dsh plugin allow-version dsh-dream-skin@<版本> <宿主运行时版本>`（**用户自担风险的显式覆盖**，不是推荐做法），详见 [docs/desktop-support.md](https://gitcode.com/LLLAAAAA/dsh-dream-skin/blob/main/docs/desktop-support.md) |
 | Node.js | `>=18` |
 | 浏览器 | 现代 Chromium / WebKit（依赖原生 CSS 变量与 `matchMedia`） |
 | 桌面端 | **第三方 DSH Desktop 壳**：已适配并实机复核（issue #50/#51/#55）。**官方 DSH Desktop**：证据只支持"**预期可加载**"，不支持"已支持"——profile 目录与"壳能加载本插件"这两件事本机已实测（装进 `~/.dsh/profiles/desktop`，用户重启壳后加载，活页读到过我方材质表；路径与读数见 `docs/publishing-to-npm.md` 8.4 与 `docs/desktop-support.md`），但**跨重启的设置持久化本机从未验证**，故本文档**不给**可复制的桌面安装命令。<!-- desktop-claim: load-expected-unverified -->`--profile` 取值必须用宿主**自带**的模板名，照抄第三方文档会装进空壳 profile；判断依据见 **[docs/desktop-support.md](https://gitcode.com/LLLAAAAA/dsh-dream-skin/blob/main/docs/desktop-support.md)** |
@@ -358,6 +358,12 @@ dsh web   # 重启后恢复官方外观
 > **第三方目录（DSH-Store）现状**：`AI-Scarlett/DSH-Store#1411` 曾把本插件标为 catalog blocked。其中「`lib/client.js` 超过其审核面单文件上限」一条，已由对方 2026-10-15 的追评收回，原文与正文 sha256 存档在 [`docs/evidence/dsh-store-1411-followup-2026-10-15.md`](./docs/evidence/dsh-store-1411-followup-2026-10-15.md)；其追评留下的「扫描器证明不了 `require` 的有限调用集」由 10.16.0 处理（全文见 [docs/release-notes.md](https://gitcode.com/LLLAAAAA/dsh-dream-skin/blob/main/docs/release-notes.md)）。**本仓库不承诺收录状态会变绿**——是否放行取决于对方的审查流程。
 
 ## 📜 最近做了什么
+
+**版本 12.14.0（2026-12-14）**：**宿主 0.3.x 适配轮。** 宿主在 12 月 12 日发布 `0.3.0-rc.1`（npm `latest` 仍是 `0.2.2-rc.5`），而本插件的 peer 窗口上界停在 `0.3.0-0`——换代之后用户看到的是「插件装着、皮肤全没了」：宿主 boot 期直接跳过整个 bundle，界面上没有任何提示。本版按 issue #62 的老路子先复核再放宽：六个 `dsh-client-*` peer 的上界推进一代，`0.2.3-alpha.3` / `0.3.0-rc.1` / `0.3.0` 放行，未测的 `0.4.0-rc.1` / `0.9.0` 继续明确拒绝。
+
+放宽依据不是"版本号变了"，而是六处接口逐面复核：本地 API 通道 `webServer.register()` 的 `{kind, path, handler, auth?}` 契约、客户端 `dsh.client` 声明解析（仍只认四个字段且 `platform` 必须是 `web`）、`__ModuleLoader__` / `defineStore` 加载约定、`settings.section` 与 `settings.section.icon` 两个槽位、主题 token 三族（`--dsw-alias-*` / `--dsw-static-*` / `--dsw-specific-*`）、以及 `dsh.client.inject` 里已不再发货的 `dsh-client-runtime`（宿主对未知 id 静默跳过，故原样保留、不删）。判定表由宿主自己算：`tests/fixtures/host_compat_verdicts.json` 现在是 `0.3.0-rc.1` 现行 `evaluatePluginCompatibility()` 对 12 个运行时、修复前后两份 manifest 的输出，测试逐格重放并钉住"0.4.x 必须仍被拒"。顺带把宿主从 `app.asar` 抽出来逐字节扫了一遍（392 包 / 16,387 文件）：0.3.0-rc.1 把宿主那 6 个 CSS-module hash **全掷掉了**，我方 CSS 里对应的 6 条 hash 分支整段变空操作；承重的后缀与属性锚点（`[class$="_footArea"]`、`[data-testid="todo-panel"]`、`[data-queue-dock]`、`[data-question-key]`…）与三族 `--dsw-*` token **仍在**。所以 0.3.x 上会**静默少一层玻璃**——内联告警卡那处只有 hash 分支，没有后缀替身；其余面不受影响。回归门 **798** 条（765 通过 / 33 具名环境跳过 / 0 失败），质量审计 **229/229**（217 调色 + 12 工艺）。本版**未发到 npm**：Web 用户等发布后按确切版本号装 `dsh plugin --profile web add dsh-dream-skin@12.14.0`；本机桌面壳走 profile 目录手工装（`pnpm add -w dsh-dream-skin@file:<repo>`，profile 的 `package.json` 记为 `file:`）。
+
+> **本版没做的一件事**：任何一台机器上都没有跑过运行中的 `0.3.0-rc.1` 活页——`__DSH_DREAM_SKIN_STATUS__`、计算样式与像素效果一次都没读，因为那要重启宿主。所以这一版承诺的是"闸门不再整包跳过 + 接口面复核"，不是"外观已逐像素验证"；重启后的复核清单在 `docs/desktop-support.md` 与 Roadmap 里。
 
 **版本 11.29.0（2026-11-29）**：**设置卡死修复与最新宿主适配轮。** 对 issue #5 的两条实测路径一起修：相邻 UI 插件延迟回应 `theme/change` 时，token 层只在内容真的变化时重发，消除双方无限 ping-pong；导航扫描合并为一次全文档查询，嵌套对话框中的按钮只处理一次。旧导航图标的隐藏规则不再依赖 SVG 恰好是直接子元素，真实 Chromium 覆盖宿主再嵌套一层的结构。issue #6 的文档坏链已修，并新增全仓相对链接门。
 
@@ -484,8 +490,8 @@ bundle（`@deepseek-ai/dsh-client-runtime/client`、…）。
 
 - [ ] **M** 剩余装饰规则去哈希类名依赖（侧栏 / 文件面板改用自有 `data-dsh-dream-skin-*` 标记；composer 与 nav-icon 已证明这条路走得通）
       — 验收：**两道都过**——① 静态配对门 `tests/host.frosthooks.test.cjs` 为绿：每一条还押宿主构建哈希的规则，同一条选择器里必须带一个无哈希锚点，且该锚点要在两条渠道各自的发货字节里实测存在；② 运行时探针在 0.2.x 上给出 `drifted: [] && notMounted: [] && pending: false`。**10.13.0 把 `channelAbsent` 从判据里拿出来，只当事实读出**：一条每个缺席都能被「解释」满足的判据等于用散文当判据；换成静态门之后「把锚点摘掉」当场翻红，而哈希在某渠道缺席这件事仍然写在 `anchors` 里。**只读 `drifted` 一空仍不算达标**（10.8.0 的 `retired` 与 10.12.1 的 `channelAbsent` 都会把「已解释的缺席」移出 `drifted`）。判读口径见 `docs/desktop-support.md` 的「消费判读」
-- [ ] **M** peer 窗口滚动到 `0.3.x` —— **阻塞在上游，不在我方**：截至 2026-10-10，registry 上 `@deepseek-ai/dsh` 的 `latest` 是 `0.2.0-rc.2`、版本列表止于 `0.2.1-alpha.2`，`0.3.x` 从未发布过（`npm view @deepseek-ai/dsh versions --json`）。没有可对齐的目标版本，这条既无法开工也无法验证；上文兼容性表里那条现行 peer 窗口已覆盖宿主至今发布过的**每一个**版本。
-      — 验收：宿主真的放出 0.3.x 之后，先跑 `npm run host:preflight -- --profile-load`（那张兼容判定表与那次真实 profile 载入，如今正是这条命令的两半），通过才放宽；不放开就在文档写明"不支持"，绝不留静默跳过
+- [ ] **S** `0.3.0-rc.1` 一代的**活页复核**（闸门已放开，外观尚未实测）—— 12.14.0 把六个 `dsh-client-*` peer 的上界推进一代，判定表由宿主真实 `evaluatePluginCompatibility()` 重生成：`0.2.3-alpha.3` / `0.3.0-rc.1` / `0.3.0` 放行，`0.4.0-rc.1` / `0.9.0` 仍拒。**剩下的是运行中宿主上的读数**，不是闸门本身。
+— 验收：用户重启 DSH 后在活页读到 `build` 为当版且 `status: "ready"`、四池漂移 `drifted: [] && notMounted: [] && pending: false`，并附设置页截图证明 `settings.section` 两个槽位与主题色仍生效；缺一条就继续在支持矩阵里写"闸门放行、外观未实测"，不得提前升级为"已支持"。
 - [ ] **S** 漂移探针盖不到「按需挂载」的功能面：提问卡 / 授权卡只在对话真的发起提问时才进 DOM，启动期的梯度采样必然把它们恒报为漂移，所以 10.5.0 有意把它们留在探针之外
       — 验收：一次真实提问后，`anchors` 能报出这两组功能锚点的命中 / 漏中，而刚打开的页面仍是 `drifted: []`
 
@@ -580,4 +586,3 @@ bundle（`@deepseek-ai/dsh-client-runtime/client`、…）。
 * **累计下载量（青色，连续）**：npm registry 公开数据，自 2026-08-15 起逐日累加，可用 `npm view dsh-dream-skin` 核对。
 * **Star（紫色）**：各平台的 star 数按平台分别统计；不同平台口径不同，不合并计算。
 * **数据怎么来的**：`node scripts/collect-stats.mjs` 采集，`node scripts/render-stats-svg.mjs` 生成图表。
-

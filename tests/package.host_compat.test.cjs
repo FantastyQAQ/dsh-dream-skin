@@ -12,7 +12,7 @@
  *
  * The expected values here are NOT computed by this file: they are a fixture
  * captured by calling the real host checker
- * (`@deepseek-ai/dsh-app-boot@0.2.0-rc.1`, `evaluatePluginCompatibility`) over
+ * (`@deepseek-ai/dsh-app-boot@0.3.0-rc.1`, `evaluatePluginCompatibility`) over
  * a table of runtime versions, for both the pre-fix and the post-fix manifest.
  * This test re-derives the same verdicts with a dependency-free range
  * evaluator (the repo ships no node_modules) and requires agreement — so a
@@ -45,13 +45,14 @@ test('host gate: our peer ranges reproduce the verdicts the real dsh checker ret
 test('host gate: the shipped ranges accept the runtimes we verified on, and refuse the one we did not', () => {
 	const peers = checkedPeers();
 	assert.ok(Object.keys(peers).length >= 5, 'the dsh* peers the host checks must still be declared');
-	for (const runtime of ['0.1.7-rc.2', '0.2.0-rc.1', '0.2.0']) {
+	for (const runtime of ['0.1.7-rc.2', '0.2.0-rc.1', '0.2.0', '0.2.3-alpha.3', '0.3.0-rc.1']) {
 		assert.deepEqual(failingPeers(peers, runtime), [], `dsh ${runtime} must load the plugin`);
 	}
 	// Boundedness, not a vacuous `*`: an unverified future major must be refused
 	// outright, because the host's refusal is a precise actionable message while
 	// a false "compatible" claim is a silent crash surface.
-	assert.ok(failingPeers(peers, '0.3.0-rc.1').length > 0, 'ranges must not claim compatibility with an untested 0.3.x host');
+	assert.ok(failingPeers(peers, '0.4.0-rc.1').length > 0, 'ranges must not claim compatibility with an untested 0.4.x host');
+	assert.ok(failingPeers(peers, '0.9.0').length > 0, 'ranges must not claim compatibility with an untested 0.9.x host');
 });
 
 test('host gate: the fixture records a real red (it is not an all-green self-confirmation)', () => {
@@ -60,6 +61,25 @@ test('host gate: the fixture records a real red (it is not an all-green self-con
 	assert.equal(at020.before.ok, false, 'the pre-fix manifest must FAIL the host gate, else this fixture proves nothing');
 	assert.equal(at020.after.ok, true, 'the post-fix manifest must pass the host gate');
 	assert.notDeepEqual(failingPeers(pkg.peerDependencies, '0.2.0-rc.1'), at020.before.peers, 'package.json must not still carry the pre-fix ranges');
+
+	// Same red→green witness for the 0.3.x widening (12.14.0): the range that
+	// shipped through 11.29.0 refused 0.3.0-rc.1, and this one accepts it —
+	// captured from the 0.3.0-rc.1 evaluator, not asserted by opinion.
+	const at030 = FIXTURE.table.find((r) => r.runtime === '0.3.0-rc.1');
+	assert.ok(at030, 'fixture must cover 0.3.0-rc.1');
+	assert.equal(at030.before.ok, false, 'the 11.29.0 window must FAIL on 0.3.0-rc.1 — that is the report this release answers');
+	assert.equal(at030.after.ok, true, 'the shipped window must load on 0.3.0-rc.1');
+	assert.deepEqual(failingPeers(pkg.peerDependencies, '0.3.0-rc.1'), [], 'the shipped ranges must accept 0.3.0-rc.1');
+});
+
+test('host gate: the fixture names the evaluator generation it was captured from', () => {
+	// Provenance, so a stale table cannot pass as a fresh one: the fixture is a
+	// snapshot of a specific host build's decision procedure.
+	assert.match(FIXTURE.generated_from, /dsh-app-boot@0\.\d+\.\d+/, 'the fixture must record which host build produced it');
+	assert.equal(FIXTURE.plugin, pkg.name, 'the fixture must be about this plugin');
+	for (const row of FIXTURE.table) {
+		assert.ok(row.before && row.after, `${row.runtime}: every row needs both witnesses`);
+	}
 });
 
 test('host gate: every host-checked peer stays optional (a required peer would break `npm install` for consumers)', () => {

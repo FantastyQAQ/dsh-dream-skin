@@ -20,11 +20,13 @@
  *      someone registers one as live.
  *
  *   2. The window has an UPPER BOUND ON PURPOSE.
- *      `0.3.0` is not yet verified against this plugin. Refusing it is the
- *      chosen behaviour ("do not inject into an untested host"), not an
- *      oversight. So the gate also asserts the docs say what a user SEES when
- *      that refusal fires, and how to override it — a hard stop with no
- *      documented escape is the failure mode this issue is about.
+ *      One host generation ahead of the newest release this plugin was measured
+ *      on stays refused (`0.4.0` today; `0.3.0` was that generation before
+ *      12.14.0 widened the window to it). Refusing it is the chosen behaviour
+ *      ("do not inject into an untested host"), not an oversight. So the gate
+ *      also asserts the docs say what a user SEES when that refusal fires, and
+ *      how to override it — a hard stop with no documented escape is the
+ *      failure mode this issue is about.
  */
 
 const { test } = require("node:test");
@@ -177,7 +179,9 @@ test("#86: a doc that states a window we do not ship reddens this gate", () => {
 	const site = LIVE_REGIONS[0];
 	const scope = region(site.file, site.from, site.to);
 	assert.ok(scope && scope.includes(range), "the README region actually states the window (else this proves nothing)");
-	const drifted = scope.split(range).join(">=0.1.0-rc.6 <0.4.0-0");
+	const nextWindow = range.replace(/<\d+\.\d+\.\d+-0$/, "<0.5.0-0");
+	assert.notEqual(nextWindow, range, "the mutation must actually change the upper bound");
+	const drifted = scope.split(range).join(nextWindow);
 	assert.notEqual(drifted, scope);
 	assert.ok(
 		!drifted.includes(range),
@@ -190,7 +194,12 @@ test("#86: every mention of the window is inside a registered region (live or fr
 	// forever without anyone noticing. History is allowed to say something else
 	// — but only where it has been declared as history, and only up to the
 	// number of mentions that were declared.
-	const marker = "0.3.0-0";
+	// The marker is the window's UPPER BOUND, derived rather than retyped: when
+	// the window moves, so does the set of sentences this check must account
+	// for. A hardcoded marker silently stops matching on the next widening and
+	// the whole coverage check goes green for the wrong reason.
+	const marker = liveRange().split("<").pop().trim();
+	assert.match(marker, /^\d+\.\d+\.\d+-0$/, `the derived marker must still look like a window bound, got "${marker}"`);
 	const unregistered = [];
 	const walk = (dir) => {
 		for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -254,7 +263,7 @@ test("#86: the docs say what a user SEES when the window refuses a host, and how
 	const text = region(site.file, site.from, site.to);
 	assert.ok(text, `${USER_FACING}: the gate section must exist`);
 
-	assert.match(text, /0\.3\.0/, `${USER_FACING} must name the version where the refusal fires`);
+	assert.match(text, /0\.4\.0/, `${USER_FACING} must name the version where the refusal fires`);
 	assert.match(
 		text,
 		/(皮肤|设置项|Theme \/ 外观)[^\n]{0,60}(消失|不见了|回到|整块)/,
